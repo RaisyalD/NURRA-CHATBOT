@@ -1,11 +1,7 @@
-// Import Supabase client untuk server-side dan OpenAI client
+// Import Supabase client dan AI SDK
 import { createServerSupabaseClient } from "./supabase"
-import OpenAI from "openai"
-
-// Inisialisasi OpenAI client dengan API key dari environment
-const openai = new OpenAI({
-  apiKey: process.env.OPENAI_API_KEY,
-})
+import { openai } from "@ai-sdk/openai"
+import { embed } from "ai"
 
 // Interface untuk hasil pencarian dokumen
 export interface SearchResult {
@@ -27,17 +23,12 @@ export interface DocumentChunk {
  */
 export async function generateEmbedding(text: string): Promise<number[]> {
   try {
-    // Panggil OpenAI API untuk generate embedding
-    const response = await openai.embeddings.create({
-      model: "text-embedding-ada-002", // Model embedding OpenAI
-      input: text, // Teks yang akan di-embed
-      encoding_format: "float", // Format encoding
+    const { embedding } = await embed({
+      model: openai.embedding("text-embedding-3-small"),
+      value: text,
     })
-    
-    // Return embedding array dari response
-    return response.data[0].embedding
+    return embedding as number[]
   } catch (error) {
-    // Log error dan throw kembali
     console.error("Error generating embedding:", error)
     throw error
   }

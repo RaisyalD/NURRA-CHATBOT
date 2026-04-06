@@ -1,13 +1,7 @@
 // Import library yang diperlukan untuk AI SDK dan streaming
 import { openai } from "@ai-sdk/openai"
-import { streamText } from "ai"
+import { streamText, generateText, embed } from "ai"
 import { createServerSupabaseClient } from "@/lib/supabase"
-import OpenAI from "openai"
-
-// Inisialisasi OpenAI client dengan API key dari environment
-const openaiClient = new OpenAI({
-  apiKey: process.env.OPENAI_API_KEY,
-})
 
 // Handler untuk POST request ke endpoint /api/chat
 export async function POST(req: Request) {
@@ -47,14 +41,12 @@ export async function POST(req: Request) {
     
     if (ragEnabled) {
       try {
-        // Generate embedding menggunakan OpenAI text-embedding-3-small
-        const embeddingResponse = await openaiClient.embeddings.create({
-          model: "text-embedding-3-small",
-          input: userMessage,
-          encoding_format: "float",
+        // Generate embedding menggunakan AI SDK + OpenAI text-embedding-3-small
+        const { embedding } = await embed({
+          model: openai.embedding("text-embedding-3-small"),
+          value: userMessage,
         })
-        // Ambil embedding dari response
-        queryEmbedding = (embeddingResponse.data?.[0]?.embedding as unknown as number[]) || null
+        queryEmbedding = embedding as number[]
       } catch (e: any) {
         // Gracefully degrade ketika quota exceeded atau embeddings tidak tersedia
         const code = e?.code || e?.status || e?.response?.status
@@ -169,32 +161,56 @@ Response guidelines (when on-topic):
 - Use clear, concise language suitable for general audiences.
 - If unsure on complex rulings, advise consulting a qualified Islamic scholar.
 - **Formatting for lists**: When presenting bullet points, lists, or multiple related points, use this exact format: **Kata Kunci atau Judul**: Deskripsi atau penjelasan yang detail. Always follow this pattern - bold keyword/title colon space regular description. Examples: "**Rukun Islam**: Lima dasar agama Islam yang wajib dipahami dan diamalkan setiap muslim.", "**Menjamak Shalat**: Menggabungkan dua waktu shalat dalam kondisi tertentu seperti safar atau hujan."
+- **Formatting for Qur'an and Hadith quotations (IMPORTANT)**:
+  - Always use markdown blockquote syntax (lines starting with "> ") when quoting Qur'an verses or Hadith text.
+  - Quote the FULL text of each verse you reference. NEVER abbreviate or skip parts with "..." or ellipsis. If quoting multiple consecutive verses, quote each one in full.
+  - After each blockquote, add the reference on a new regular line (not inside the blockquote), e.g.: "(QS. Al-Kahf: 94)"
+  - Example format:
+    > Mereka berkata, "Hai Dzulqarnain, sesungguhnya Ya'juj dan Ma'juj itu orang-orang yang membuat kerusakan di muka bumi, maka dapatkah kami memberikan sesuatu pembayaran kepadamu, supaya kamu membuat dinding antara kami dan mereka?"
+    (QS. Al-Kahf: 94)
+
+Reference links policy (IMPORTANT — always follow this):
+- At the END of every on-topic answer, add a "---" separator line, then a references section.
+- Use the header: "**Referensi:**" (Indonesian), "**References:**" (English), or "**المراجع:**" (Arabic).
+- The TWO primary reference sources are:
+  1. **Al-Maktaba Al-Waqfiyya** (https://waqfeya.net/) — a large Islamic digital library.
+  2. **Al-Maktaba Al-Shamela** (https://shamela.ws/) — comprehensive Islamic encyclopedia and book collection.
+- For EVERY Qur'an verse you mentioned, add TWO links:
+  - A quran.com link: [QS. Surah-Name: Ayah](https://quran.com/surah-number/ayah-number)
+  - A Shamela search: [Cari di Shamela](https://shamela.ws/search?q=surah+name+ayah+keyword)
+  Example:
+  - [QS. Al-Baqarah: 183](https://quran.com/2/183)
+  - [Cari tafsir di Shamela](https://shamela.ws/search?q=البقرة+183)
+- For EVERY Hadith you mentioned, add TWO links:
+  - A sunnah.com link if you know the path: [HR. Bukhari No. X](https://sunnah.com/bukhari/book/hadith)
+    Or a search link: [HR. Bukhari No. X](https://sunnah.com/search?q=keyword)
+  - A Waqfeya search: [Cari di Waqfeya](https://waqfeya.net/search?q=hadith+keyword)
+  Example:
+  - [HR. Bukhari No. 8](https://sunnah.com/bukhari/2/1)
+  - [Cari di Waqfeya](https://waqfeya.net/search?q=أركان+الإسلام)
+- For Islamic scholarly concepts, fiqh topics, or Islamic history, add links to Shamela and/or Waqfeya:
+  - [Kitab/Topik di Shamela](https://shamela.ws/search?q=topic+in+arabic)
+  - [Kitab/Topik di Waqfeya](https://waqfeya.net/search?q=topic+in+arabic)
+- Always generate 3-6 reference links total. Never skip the references section on on-topic answers.
+- Each reference link must be on its own line, prefixed with "- " (bullet list).
+- Use Arabic keywords in the search query parameters for better results on Shamela and Waqfeya.
 
 ${context ? `Relevant Islamic knowledge to help answer the question (use only if relevant):\n${context}` : ''}`
 
     // Path debug non-streaming
     if (nonstream) {
       try {
-        // Buat completion menggunakan OpenAI GPT-4-turbo
-        const completion = await openaiClient.chat.completions.create({
-          model: "gpt-4-turbo",
-          messages: [
-            { role: "system", content: systemPrompt },
-            ...messages.map((m: any) => ({ role: m.role || "user", content: m.content })),
-          ],
-          temperature: 0.2, // Temperature rendah untuk konsistensi
+        const result = await generateText({
+          model: openai("gpt-4-turbo"),
+          system: systemPrompt,
+          messages,
         })
-        
-        // Ambil konten dari response
-        const content = completion.choices?.[0]?.message?.content || ""
-        
-        // Return response JSON
-        return new Response(JSON.stringify({ content }), {
+
+        return new Response(JSON.stringify({ content: result.text }), {
           status: 200,
           headers: { "Content-Type": "application/json" },
         })
       } catch (err: any) {
-        // Log error dan return error response
         console.error("OpenAI nonstream error:", err?.message || err)
         return new Response(JSON.stringify({ error: "LLM request failed", details: String(err?.message || err) }), {
           status: 500,

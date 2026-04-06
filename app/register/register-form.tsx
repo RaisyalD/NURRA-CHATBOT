@@ -1,13 +1,7 @@
 "use client"
 
 import type React from "react"
-
 import { useState } from "react"
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Eye, EyeOff, Loader2 } from "lucide-react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
@@ -42,7 +36,6 @@ export function RegisterPageClient() {
       setIsLoading(false)
       return
     }
-
     if (formData.password.length < 6) {
       setError("Password must be at least 6 characters long")
       setIsLoading(false)
@@ -59,123 +52,139 @@ export function RegisterPageClient() {
     }
   }
 
+  const inputClass = "w-full px-3.5 py-2.5 rounded-xl border border-border bg-background text-sm outline-none focus:border-emerald-500/40 focus:ring-2 focus:ring-emerald-500/10 disabled:opacity-50 transition-all"
+
   return (
     <ClientWrapper>
       <div className="min-h-screen bg-background flex items-center justify-center p-4">
-        <Card className="w-full max-w-md">
-          <CardHeader className="text-center">
-            <div className="w-16 h-16 bg-emerald-600 rounded-full flex items-center justify-center mx-auto mb-4">
-              <span className="text-white font-bold text-2xl">إ</span>
+        <div className="fixed inset-0 overflow-hidden pointer-events-none">
+          <div className="absolute top-1/4 -left-32 w-64 h-64 bg-emerald-500/5 rounded-full blur-3xl" />
+          <div className="absolute bottom-1/4 -right-32 w-64 h-64 bg-emerald-500/5 rounded-full blur-3xl" />
+        </div>
+
+        <div className="w-full max-w-sm relative animate-fade-in">
+          {/* Logo */}
+          <div className="text-center mb-8">
+            <div className="relative mx-auto mb-4 w-16 h-16">
+              <div className="absolute inset-0 bg-emerald-500/20 rounded-2xl rotate-6" />
+              <div className="relative w-16 h-16 bg-gradient-to-br from-emerald-500 to-emerald-700 rounded-2xl flex items-center justify-center shadow-lg shadow-emerald-600/20">
+                <span className="text-white font-bold text-2xl">إ</span>
+              </div>
             </div>
-            <CardTitle className="text-2xl font-bold">Create Account</CardTitle>
-            <CardDescription>Join the Islamic AI Assistant community</CardDescription>
-          </CardHeader>
-          <CardContent>
+            <h1 className="text-2xl font-bold">Create Account</h1>
+            <p className="text-sm text-muted-foreground mt-1">Join the NURRA community</p>
+          </div>
+
+          {/* Form Card */}
+          <div className="bg-card border border-border rounded-2xl p-6 shadow-sm">
             <form onSubmit={handleRegister} className="space-y-4">
               {error && (
-                <Alert variant="destructive">
-                  <AlertDescription>{error}</AlertDescription>
-                </Alert>
+                <div className="px-3 py-2.5 rounded-xl bg-destructive/10 border border-destructive/20 text-destructive text-sm">
+                  {error}
+                </div>
               )}
 
-              <div className="space-y-2">
-                <Label htmlFor="fullName">Full Name</Label>
-                <Input
+              <div className="space-y-1.5">
+                <label htmlFor="fullName" className="text-sm font-medium">Full Name</label>
+                <input
                   id="fullName"
                   type="text"
-                  placeholder="Enter your full name"
+                  placeholder="Your full name"
                   value={formData.fullName}
                   onChange={(e) => handleInputChange("fullName", e.target.value)}
                   required
                   disabled={isLoading}
+                  className={inputClass}
                 />
               </div>
 
-              <div className="space-y-2">
-                <Label htmlFor="email">Email</Label>
-                <Input
+              <div className="space-y-1.5">
+                <label htmlFor="email" className="text-sm font-medium">Email</label>
+                <input
                   id="email"
                   type="email"
-                  placeholder="Enter your email"
+                  placeholder="you@example.com"
                   value={formData.email}
                   onChange={(e) => handleInputChange("email", e.target.value)}
                   required
                   disabled={isLoading}
+                  className={inputClass}
                 />
               </div>
 
-              <div className="space-y-2">
-                <Label htmlFor="password">Password</Label>
+              <div className="space-y-1.5">
+                <label htmlFor="password" className="text-sm font-medium">Password</label>
                 <div className="relative">
-                  <Input
+                  <input
                     id="password"
                     type={showPassword ? "text" : "password"}
-                    placeholder="Create a password"
+                    placeholder="Min. 6 characters"
                     value={formData.password}
                     onChange={(e) => handleInputChange("password", e.target.value)}
                     required
                     disabled={isLoading}
+                    className={`${inputClass} pr-10`}
                   />
-                  <Button
+                  <button
                     type="button"
-                    variant="ghost"
-                    size="icon"
-                    className="absolute right-2 top-1/2 -translate-y-1/2 h-8 w-8"
                     onClick={() => setShowPassword(!showPassword)}
                     disabled={isLoading}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
                   >
                     {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                  </Button>
+                  </button>
                 </div>
               </div>
 
-              <div className="space-y-2">
-                <Label htmlFor="confirmPassword">Confirm Password</Label>
+              <div className="space-y-1.5">
+                <label htmlFor="confirmPassword" className="text-sm font-medium">Confirm Password</label>
                 <div className="relative">
-                  <Input
+                  <input
                     id="confirmPassword"
                     type={showConfirmPassword ? "text" : "password"}
-                    placeholder="Confirm your password"
+                    placeholder="Repeat your password"
                     value={formData.confirmPassword}
                     onChange={(e) => handleInputChange("confirmPassword", e.target.value)}
                     required
                     disabled={isLoading}
+                    className={`${inputClass} pr-10`}
                   />
-                  <Button
+                  <button
                     type="button"
-                    variant="ghost"
-                    size="icon"
-                    className="absolute right-2 top-1/2 -translate-y-1/2 h-8 w-8"
                     onClick={() => setShowConfirmPassword(!showConfirmPassword)}
                     disabled={isLoading}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
                   >
                     {showConfirmPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                  </Button>
+                  </button>
                 </div>
               </div>
 
-              <Button type="submit" className="w-full bg-emerald-600 hover:bg-emerald-700" disabled={isLoading}>
+              <button
+                type="submit"
+                disabled={isLoading}
+                className="w-full py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-emerald-700 text-white text-sm font-medium hover:from-emerald-500 hover:to-emerald-600 disabled:opacity-50 disabled:cursor-not-allowed active:scale-[0.98] transition-all duration-200 shadow-sm shadow-emerald-600/20 flex items-center justify-center gap-2"
+              >
                 {isLoading ? (
                   <>
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    <Loader2 className="h-4 w-4 animate-spin" />
                     Creating Account...
                   </>
                 ) : (
                   "Create Account"
                 )}
-              </Button>
-
-              <div className="text-center text-sm text-muted-foreground">
-                Already have an account?{" "}
-                <Link href="/login" className="text-emerald-600 hover:underline font-medium">
-                  Sign in
-                </Link>
-              </div>
+              </button>
             </form>
-          </CardContent>
-        </Card>
+          </div>
+
+          <p className="text-center text-sm text-muted-foreground mt-4">
+            Already have an account?{" "}
+            <Link href="/login" className="text-emerald-600 hover:text-emerald-500 font-medium transition-colors">
+              Sign in
+            </Link>
+          </p>
+        </div>
       </div>
     </ClientWrapper>
   )
 }
-

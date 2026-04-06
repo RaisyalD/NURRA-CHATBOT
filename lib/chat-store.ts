@@ -44,6 +44,7 @@ interface ChatStore {
   // Message management
   addMessage: (userId: string, sessionId: string, message: Omit<Message, "id" | "timestamp">) => void
   addMessageRemote: (userId: string, sessionId: string, message: Omit<Message, "id" | "timestamp">) => Promise<void>
+  appendToLastMessage: (userId: string, sessionId: string, chunk: string) => void
   updateMessageFeedback: (userId: string, sessionId: string, messageId: string, feedback: "thumbs_up" | "thumbs_down" | null) => void
   getActiveSession: (userId: string) => ChatSession | null
   getSessionMessages: (userId: string, sessionId: string) => Message[]
@@ -84,32 +85,18 @@ export const useChatStore = create<ChatStore>()(
         return newSession.id
       },
 
-      // Remote helpers (Supabase via Next API). Best-effort; fall back to local store.
       async loadSessionsFromDb(userId: string) {
-        console.log('loadSessionsFromDb called:', { userId })
-        
-        // For local storage only, sessions are already loaded from localStorage
-        // No need to fetch from database
         const userSessions = get().sessionsByUser[userId] || []
-        console.log('Sessions loaded from local storage:', userSessions.length)
-        
-        // Ensure user has at least one session
         if (userSessions.length === 0) {
           get().createSession(userId, "New Chat")
         }
       },
 
       async createSessionRemote(userId: string, title?: string) {
-        console.log('createSessionRemote called:', { userId, title })
-
-        // For local storage only, just create a local session
         const newSessionId = get().createSession(userId, title)
-
-        // Ensure the new session is set as active
         set((state) => ({
           activeSessionIdByUser: { ...state.activeSessionIdByUser, [userId]: newSessionId },
         }))
-
         return newSessionId
       },
 
@@ -128,9 +115,6 @@ export const useChatStore = create<ChatStore>()(
       },
 
       async deleteSessionRemote(userId, sessionId) {
-        console.log('deleteSessionRemote called:', { userId, sessionId })
-        
-        // For local storage only, just delete from local storage
         get().deleteSession(userId, sessionId)
       },
 
@@ -155,9 +139,6 @@ export const useChatStore = create<ChatStore>()(
       },
 
       async updateSessionTitleRemote(userId: string, sessionId: string, title: string) {
-        console.log('updateSessionTitleRemote called:', { userId, sessionId, title })
-        
-        // For local storage only, just update local storage
         get().updateSessionTitle(userId, sessionId, title)
       },
 
@@ -192,36 +173,40 @@ export const useChatStore = create<ChatStore>()(
       },
 
       async addMessageRemote(userId: string, sessionId: string, messageData: Omit<Message, 'id' | 'timestamp'>) {
-        console.log('addMessageRemote called:', { userId, sessionId, messageData })
-        
-        // Simply add message to local storage (no database calls)
         get().addMessage(userId, sessionId, messageData)
-        console.log('Message saved to local storage')
+      },
+
+      // Append text chunk to the last message in the session (for real-time streaming)
+      appendToLastMessage: (userId, sessionId, chunk) => {
+        set((state) => {
+          const userSessions = state.sessionsByUser[userId] || []
+          return {
+            sessionsByUser: {
+              ...state.sessionsByUser,
+              [userId]: userSessions.map((session) => {
+                if (session.id !== sessionId) return session
+                const msgs = [...session.messages]
+                const last = msgs[msgs.length - 1]
+                if (last && last.role === "assistant") {
+                  msgs[msgs.length - 1] = { ...last, content: last.content + chunk }
+                }
+                return { ...session, messages: msgs, updatedAt: new Date() }
+              }),
+            },
+          }
+        })
       },
 
       async ensureRemoteSession(userId: string, sessionId: string) {
-        console.log('ensureRemoteSession called:', { userId, sessionId })
-        
-        // For local storage only, just return the session ID as is
-        // No need for database verification or remote session creation
         return sessionId
       },
 
-      async loadMessagesFromDb(userId: string, sessionId: string) {
-        console.log('loadMessagesFromDb called:', { userId, sessionId })
-        
-        // For local storage only, messages are already loaded from localStorage
-        // No need to fetch from database
-        const session = get().sessionsByUser[userId]?.find(s => s.id === sessionId)
-        console.log('Messages loaded from local storage:', session?.messages?.length || 0)
+      async loadMessagesFromDb(_userId: string, _sessionId: string) {
+        // Messages already in localStorage
       },
 
-      // No need to sync to database - everything is local
-      async syncMessagesToDb(userId: string, sessionId: string) {
-        console.log('syncMessagesToDb called:', { userId, sessionId })
-        
-        // For local storage only, no sync needed
-        // All data is already in localStorage
+      async syncMessagesToDb(_userId: string, _sessionId: string) {
+        // All data in localStorage
       },
 
       updateMessageFeedback: (userId, sessionId, messageId, feedback) => {
@@ -263,22 +248,20 @@ export const useChatStore = create<ChatStore>()(
         set((state) => {
           const userSessions = state.sessionsByUser[userId] || []
           const sessionToArchive = userSessions.find((s) => s.id === sessionId)
-          
+
           if (!sessionToArchive) return state
-          
+
           const filteredSessions = userSessions.filter((s) => s.id !== sessionId)
           const archivedSessions = state.archivedSessionsByUser[userId] || []
-          
-          // Update active session if needed
           const currentActive = state.activeSessionIdByUser[userId]
-          const nextActive = 
+          const nextActive =
             currentActive === sessionId ? (filteredSessions.length > 0 ? filteredSessions[0].id : null) : currentActive
-          
+
           return {
             sessionsByUser: { ...state.sessionsByUser, [userId]: filteredSessions },
-            archivedSessionsByUser: { 
-              ...state.archivedSessionsByUser, 
-              [userId]: [sessionToArchive, ...archivedSessions] 
+            archivedSessionsByUser: {
+              ...state.archivedSessionsByUser,
+              [userId]: [sessionToArchive, ...archivedSessions],
             },
             activeSessionIdByUser: { ...state.activeSessionIdByUser, [userId]: nextActive || null },
           }
@@ -286,36 +269,18 @@ export const useChatStore = create<ChatStore>()(
       },
 
       shareSession: (userId, sessionId) => {
-        // Generate a shareable link or ID for the session
-        // This is a placeholder implementation
         const sessionData = get().sessionsByUser[userId]?.find(s => s.id === sessionId)
         if (!sessionData) return ""
-        
-        // In a real implementation, you might:
-        // 1. Generate a unique sharing ID
-        // 2. Save the session data to a database with this ID
-        // 3. Return a URL that includes this ID
-        
-        // For now, we'll just return a mock sharing URL
         return `${window.location.origin}/shared-chat/${sessionId}`
       },
     }),
     {
-      name: "islamic-chat-storage", // persisted once, contains all users' sessions locally
+      name: "islamic-chat-storage",
       partialize: (state) => ({
         sessionsByUser: state.sessionsByUser,
         activeSessionIdByUser: state.activeSessionIdByUser,
         archivedSessionsByUser: state.archivedSessionsByUser,
       }),
-      // Ensure proper hydration
-      onRehydrateStorage: () => (state) => {
-        if (state) {
-          console.log('Chat store rehydrated:', {
-            users: Object.keys(state.sessionsByUser),
-            totalSessions: Object.values(state.sessionsByUser).flat().length
-          })
-        }
-      },
     },
   ),
 )
