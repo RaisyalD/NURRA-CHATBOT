@@ -172,7 +172,7 @@ This project is open source and available under the [MIT License](LICENSE).
 
 ## 👤 Author
 
-**Raisyal Dwi Prayoga**
+**Raisyal Dimas Prayoga**
 - GitHub: [@RaisyalD](https://github.com/RaisyalD)
 - Email: radipprayoga2004@gmail.com
 
